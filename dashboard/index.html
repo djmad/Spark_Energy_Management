@@ -135,6 +135,17 @@
       .cool-legend::-webkit-scrollbar { display: none; } .cool-legend button, .cool-legend span { flex: none; }
     }
     @media (max-width: 460px) { .tw-kpis .kpi { padding: 9px 10px; } .tw-kpis .kpi-value { font-size: 17px; } }
+    /* Chart hover (all time-series charts): vertical line at the pointer's sample and a value bubble */
+    .chart-line { position: fixed; z-index: 60; width: 0; border-left: 1px dashed rgba(243,247,252,.55); pointer-events: none; }
+    .chart-tip { position: fixed; z-index: 61; max-width: min(320px, calc(100vw - 16px)); padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+      background: rgba(11,17,24,.94); box-shadow: 0 6px 18px rgba(0,0,0,.35); color: var(--text); font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; }
+    .chart-tip .ct-time { margin-bottom: 3px; color: var(--muted); }
+    .chart-tip .ct-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .chart-tip .ct-row i { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+    .chart-tip .ct-row span { flex: 1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+    .chart-tip .ct-row b { font-weight: 600; }
+    .chart-tip .ct-help { margin-top: 4px; max-width: 300px; white-space: normal; color: var(--muted); font-size: 10px; }
+    .chart-hover { cursor: crosshair; touch-action: pan-y; }
   </style>
 </head>
 <body>
@@ -266,6 +277,75 @@
     const fmtValue=(value,digits)=>value==null||!Number.isFinite(Number(value))?'—':Number(value).toFixed(digits);
     function niceMax(value,step){ return Math.max(step,Math.ceil(value/step)*step); }
 
+    // ---- Chart hover: a vertical line at the sample under the pointer and a bubble with every
+    // visible series' value at that time. Each chart's draw function stores svg._hover =
+    // {top, bottom, at(xViewBox) -> {x, time, rows:[{label, color, value}]} | null} in viewBox units;
+    // one document-level pointer handler serves every chart, so redraws need no re-binding.
+    const chartTip=Object.assign(document.createElement('div'),{className:'chart-tip',hidden:true});
+    const chartLine=Object.assign(document.createElement('div'),{className:'chart-line',hidden:true});
+    chartTip.setAttribute('role','tooltip');
+    document.body.append(chartLine,chartTip);
+    let chartHover=null;  // {svg, clientX, clientY}
+    function chartHoverHide(){ chartHover=null; chartTip.hidden=chartLine.hidden=true; }
+    function chartHoverUpdate(){
+      if(!chartHover) return;
+      const {svg,clientX,clientY}=chartHover, h=svg._hover;
+      const r=svg.getBoundingClientRect();
+      if(!h||!svg.isConnected||!r.width||!r.height){ chartHoverHide(); return; }
+      const vb=svg.viewBox?.baseVal, sx=(vb&&vb.width?vb.width:r.width)/r.width, sy=(vb&&vb.height?vb.height:r.height)/r.height;
+      const hit=h.at((clientX-r.left)*sx);
+      if(!hit||!hit.rows.length){ chartTip.hidden=chartLine.hidden=true; return; }
+      const px=r.left+hit.x/sx, top=r.top+(h.top??0)/sy, bottom=r.top+(h.bottom??(vb?.height||r.height))/sy;
+      Object.assign(chartLine.style,{left:`${px.toFixed(1)}px`,top:`${top.toFixed(1)}px`,height:`${Math.max(0,bottom-top).toFixed(1)}px`});
+      chartLine.hidden=false;
+      chartTip.innerHTML=`<div class="ct-time">${esc(hit.time)}</div>`+hit.rows.map(row=>`<div class="ct-row"><i style="background:${row.color||'var(--muted)'}"></i><span>${esc(row.label)}</span><b>${esc(row.value)}</b></div>`).join('')
+        +(svg.dataset.help?`<div class="ct-help">${esc(svg.dataset.help)}</div>`:'');
+      chartTip.hidden=false;
+      const w=chartTip.offsetWidth, ht=chartTip.offsetHeight;
+      let left=px+12; if(left+w>window.innerWidth-8) left=px-12-w; left=Math.max(8,left);
+      const tipTop=Math.min(Math.max(8,clientY-ht/2),window.innerHeight-ht-8);
+      Object.assign(chartTip.style,{left:`${left.toFixed(0)}px`,top:`${tipTop.toFixed(0)}px`});
+    }
+    function chartHoverEvent(event){
+      const svg=event.target?.closest?.('svg');
+      if(svg&&svg._hover){
+        const title=svg.querySelector(':scope > title');   // the bubble replaces the native tooltip
+        if(title){ svg.dataset.help=title.textContent; title.remove(); }
+        chartHover={svg,clientX:event.clientX,clientY:event.clientY}; chartHoverUpdate();
+      }else if(chartHover) chartHoverHide();
+    }
+    document.addEventListener('pointermove',chartHoverEvent,{passive:true});
+    document.addEventListener('pointerdown',chartHoverEvent,{passive:true});
+    document.addEventListener('pointerleave',chartHoverHide);
+    window.addEventListener('scroll',()=>{ if(chartHover) chartHoverHide(); },{passive:true});
+    function setChartHover(svg,hover){ svg._hover=hover; svg.classList.add('chart-hover'); if(chartHover?.svg===svg) chartHoverUpdate(); }
+    function nearestByTime(rows,t,timeOf=row=>row[0]){  // rows ascending by time
+      let lo=0, hi=rows.length-1;
+      if(hi<0) return null;
+      while(lo<hi){ const mid=(lo+hi)>>1; if(timeOf(rows[mid])<t) lo=mid+1; else hi=mid; }
+      const a=rows[lo], b=lo>0?rows[lo-1]:null;
+      return b&&Math.abs(timeOf(b)-t)<=Math.abs(timeOf(a)-t)?b:a;
+    }
+    function timeAxisAge(f){  // inverse of timeAxisX: fraction 0..1 -> age in ms
+      const {spanMs,splitMs,tauMs}=TIME_AXIS, x=Math.max(0,Math.min(1,f));
+      return x>=0.5?tauMs*Math.expm1((1-x)*2*Math.log1p(splitMs/tauMs)):spanMs-x*2*(spanMs-splitMs);
+    }
+    function hoverClock(t,{seconds=true,date=false}={}){
+      const d=new Date(t), two=n=>String(n).padStart(2,'0');
+      return `${date?`${two(d.getDate())}.${two(d.getMonth()+1)}. `:''}${two(d.getHours())}:${two(d.getMinutes())}${seconds?`:${two(d.getSeconds())}`:''}`;
+    }
+    function hoverAge(ms){ const s=Math.round(ms/1000); return s<60?`${s} s ago`:s<3600?`${Math.floor(s/60)} min ${String(s%60).padStart(2,'0')} s ago`:`${Math.floor(s/3600)} h ${String(Math.floor(s%3600/60)).padStart(2,'0')} min ago`; }
+    // Rolling 2 h histories (cooling charts, KPI sparklines): x fraction -> nearest sample within the trace's gap rule.
+    function rollingHover({rows,asOf,tiers,xOf,fromX,top,bottom,timeOf,rowsAt}){
+      return {top,bottom,at(x){
+        const f=fromX(x); if(f<-0.01||f>1.01) return null;
+        const t=asOf-timeAxisAge(f), row=nearestByTime(rows,t,timeOf); if(!row) return null;
+        const rt=timeOf(row); if(Math.abs(rt-t)>historyGapMs(tiers,asOf-rt)) return null;
+        const fx=timeAxisX(asOf-rt); if(fx==null) return null;
+        return {x:xOf(fx),time:`${hoverClock(rt)} · ${hoverAge(asOf-rt)}`,rows:rowsAt(row)};
+      }};
+    }
+
     function drawCoolChart(name,cfg,refs){
       const svg=$(`cool-${name}-svg`), W=svg.clientWidth, H=svg.clientHeight; if(!W||!H) return;
       const gutter=30, padR=4, top=6, bottom=4, plotW=W-gutter-padR, plotH=H-top-bottom;
@@ -300,6 +380,16 @@
       }
       if(!drawn) parts.push(`<text class="unavailable" x="${(gutter+plotW/2).toFixed(1)}" y="${(top+plotH/2).toFixed(1)}" text-anchor="middle">energy_control status unavailable</text>`);
       svg.innerHTML=parts.join('');
+      const shown=cfg.series.filter(series=>!coolHidden.has(series.key)&&idx[series.key]!=null);
+      setChartHover(svg,rollingHover({rows:cooling.rows,asOf:cooling.asOf,tiers:cooling.tiers,timeOf:row=>Number(row[0]),
+        xOf,fromX:x=>(x-gutter)/plotW,top,bottom:top+plotH,
+        rowsAt:row=>[...shown.map(series=>{
+          const v=row[idx[series.key]], unit=series.unit??cfg.unit;
+          return {label:series.label,color:series.color,value:v==null?'—':`${fmtValue(v,series.digits??cfg.digits)}${unit==='/12'?'/12':unit==='%'?' %':` ${unit}`}`};
+        }),...(cfg.extra||[]).filter(extra=>idx[extra.key]!=null).map(extra=>{
+          const v=row[idx[extra.key]];
+          return {label:extra.label,color:'transparent',value:v==null?'—':`${fmtValue(v,extra.digits)} ${extra.unit}`};
+        })]}));
     }
 
     function renderCoolLegend(name,cfg,latest){
