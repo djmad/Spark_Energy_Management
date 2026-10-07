@@ -149,7 +149,7 @@ The single source is `energy_control/limits.py`.
 
 | Limit | Value |
 | --- | --- |
-| GPU hard maximum | 2500 MHz. The production maximum is only raised after a qualification run, in 100 MHz steps. |
+| GPU hard maximum | 3000 MHz (operator, 7 October 2026; 2500 MHz before). The production maximum is only raised after a qualification run, in 100 MHz steps; the operator may go higher from the dashboard at the operator's risk. |
 | GPU entry ceiling | 1700 MHz, before any new load, at boot, and after a driver reset |
 | ACPI zone abort | 96 °C, plus the 2 s projection |
 | GPU abort | 85 °C |

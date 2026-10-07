@@ -29,12 +29,12 @@ def run(policy, ticks, start=0, **kwargs):
 
 
 class EnvelopeTests(unittest.TestCase):
-    def test_hard_limit_is_2500_and_qualified_is_below(self):
-        self.assertEqual(GPU_HARD_MAX_MHZ, 2500)
+    def test_hard_limit_is_3000_and_qualified_is_below(self):
+        self.assertEqual(GPU_HARD_MAX_MHZ, 3000)  # operator, 7 October 2026 (2500 before)
         self.assertLessEqual(GPU_QUALIFIED_MAX_MHZ, GPU_HARD_MAX_MHZ)
-        Config(gpu_max_mhz=2500, gpu_entry_mhz=1700)
+        Config(gpu_max_mhz=3000, gpu_entry_mhz=1700)
         with self.assertRaises(ValueError):
-            Config(gpu_max_mhz=2501, gpu_entry_mhz=1700)
+            Config(gpu_max_mhz=3001, gpu_entry_mhz=1700)
 
     def test_cluster_fields_default_to_hardware_and_are_bounded(self):
         config = Config()

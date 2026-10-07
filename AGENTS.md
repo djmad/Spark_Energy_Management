@@ -69,12 +69,16 @@ stopping the services that own them. Every other agent stays read-only.
 ## Hard limits (never cross; changing them needs the operator)
 
 **GPU**
-- Never command above **2500 MHz**. The operator raised this limit on
+- Never command above **3000 MHz**. The operator raised this limit on
   27 September 2026: first from 1800 to 2200 MHz ("we expand our wattage the
   GPU can draw", end goal "productive 2200 MHz, maybe only 2100"), then the
   same evening to 2500 MHz ("Freigabe für Endfrequenzen bis 2.5 GHz (ich weiß,
-  dass es hier möglicherweise crashen wird, aber das ist mein Risiko)"). The
-  single source is `energy_control/limits.py`.
+  dass es hier möglicherweise crashen wird, aber das ist mein Risiko)"). On
+  7 October 2026 to 3000 MHz ("wir nehmen das maximale limit von 2500mhz
+  heraus, unser neues limit sind 3000mhz, ich muss mich hier vorsichtig
+  herantasten"); the production maximum stays at the operator's 2500 MHz
+  until the operator raises it from the dashboard. The single source is
+  `energy_control/limits.py`.
 - Agents raise the production maximum only up to a step qualified by a run at
   that step (`GPU_QUALIFIED_MAX_MHZ`; ladder in 100 MHz steps, stop at the
   first failure). The operator may set any value up to the hard limit from

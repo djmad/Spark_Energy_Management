@@ -4,6 +4,14 @@
 
 ### Changed
 
+- **GPU hard limit raised to 3000 MHz** (operator, 7 October 2026; 2500 MHz before;
+  hardware maximum about 3003 MHz). The production maximum stays at 2500 MHz until the
+  operator raises it from the dashboard; the qualified maximum stays 2200 MHz, so the
+  dashboard warns above it. The entry ceiling, the slow ramp, the thermal loops and the
+  aborts are unchanged. On the doc/53 fit, matrix load draws about 140 W at 3000 MHz
+  (81 W at 2500 MHz): the power-supply and thermal risk above 2500 MHz is the operator's.
+  Single source `energy_control/limits.py`.
+
 - **Fan: new policy "twin" against the new cooler's twin.** The predictive fan
   still used the first cooler fit and a 300 s peak-hold of the power, so it held
   fan 12 for 85 % of the time at 29 W of LLM load and bounced back after every
