@@ -23,8 +23,12 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/usr/bin/python3 -B -m energy_control.service
 # An abort leaves the owners' safe state (GPU 200-500 MHz, CPU minimum, fan 12);
 # the service stays up, publishes SAFE_STATE, waits for cooling and re-arms.
-Restart=on-failure
-RestartSec=5
+Restart=always
+RestartSec=2
+# The regulator outranks every other process in memory (operator 2026-10-22):
+# the kernel OOM killer never picks it and it keeps a 512 MiB reserve.
+OOMScoreAdjust=-1000
+MemoryMin=512M
 TimeoutStopSec=30
 KillMode=mixed
 StateDirectory=spark-energy

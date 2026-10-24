@@ -146,3 +146,17 @@ GPU ownership check requires every unit in `energy_control/handoff_probe.py`
 `UNITS` (spark-cpu-thermal-guard, dgx-fan-max, dgx-fan-control,
 nv-cpu-governor) to be a symlink to `/dev/null`. `dpkg --purge` removes a
 package's mask; re-mask immediately afterwards (doc/42 defect 25).
+
+## Memory is not a production abort condition (24 October 2026)
+
+`MIN_AVAILABLE_MEMORY_BYTES` in `energy_control/safety.py` is 4 GiB since
+24 October 2026 (operator decision 22 October 2026; it was 12 GiB, a
+commissioning value). Under the Nemotron 3.5 vLLM recipe (~96 GiB of the
+121.6 GiB) plus research, `MemAvailable` sits at 4–17 GiB all day; the old
+floor produced 889 safe-state aborts on 22 October 2026 and left the machine
+without clock and fan regulation. Memory protection for the LLM and research
+lives on the TradingAgents / Spark Dashboard side (research cgroup budget,
+vLLM `OomScoreAdj`, RAM guard with its 2 GiB whole-vLLM kill floor). The unit
+carries `OOMScoreAdjust=-1000`, `MemoryMin=512M`, `Restart=always`,
+`RestartSec=2`: the kernel OOM killer never picks the regulator and a crash
+restarts it within 2 s.

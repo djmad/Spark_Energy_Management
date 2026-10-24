@@ -49,7 +49,10 @@ class ControllerUnitTests(unittest.TestCase):
         d = self.directives()
         self.assertEqual(d["ExecStart"], ["/usr/bin/python3 -B -m energy_control.service"])
         self.assertEqual(d["Conflicts"], ["spark-cpu-thermal-guard.service dgx-fan-max.service"])
-        self.assertEqual(d["Restart"], ["on-failure"])
+        # Operator 2026-10-22: the regulator always comes back and the OOM killer never picks it.
+        self.assertEqual(d["Restart"], ["always"])
+        self.assertEqual(d["OOMScoreAdjust"], ["-1000"])
+        self.assertEqual(d["MemoryMin"], ["512M"])
         self.assertEqual(d["WorkingDirectory"], ["/opt/spark-energy"])
         # /run/spark-energy also holds the agent claim; systemd must not delete it.
         self.assertNotIn("RuntimeDirectory", d)

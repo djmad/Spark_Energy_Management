@@ -18,7 +18,11 @@ ABORT_C = ACPI_ABORT_C  # Any ACPI zone / CPU proxy (limits.py; 96 C since 27 Se
 GPU_ABORT_C = 85.0  # ``temperature.gpu`` (sensor name "gpu").
 MAX_SENSOR_AGE_S = 1.0
 MAX_ACTUATOR_AGE_S = 1.0
-MIN_AVAILABLE_MEMORY_BYTES = 12 * 1024**3
+# Production floor 4 GiB since 2026-10-24 (operator decision 2026-10-22): the
+# regulator must keep running under the Nemotron 3.5 vLLM recipe (~96 GiB) plus
+# research; 12 GiB was a commissioning value and tripped 889 aborts on 2026-10-22.
+# 4 GiB sits above the TradingAgents RAM guard's 2 GiB whole-vLLM kill floor.
+MIN_AVAILABLE_MEMORY_BYTES = 4 * 1024**3
 PREDICTION_S = 2.0
 # The slope projection applies only within this band below each fixed limit.
 # Far below it a 2 s projection cannot reach the limit at physical rise rates,
