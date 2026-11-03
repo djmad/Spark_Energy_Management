@@ -74,6 +74,8 @@ struct msg_ops { int (*sync_send_receive2)(struct ffa_device *, struct ffa_send_
 struct ffa_ops { struct msg_ops *msg_ops; };
 struct ffa_device { int dev; struct ffa_ops *ops; int oem; };
 struct thermal_cooling_device { struct dgx_ec_fan_control_data *devdata; };
+struct module;
+struct device_driver { const char *name; struct module *owner; };
 static int mutex_lock_interruptible(struct mutex *m) { (void)m; return 0; }
 static void mutex_lock(struct mutex *m) { (void)m; }
 static void mutex_unlock(struct mutex *m) { (void)m; }
@@ -90,15 +92,21 @@ static void put_unaligned_le16(u16 value, void *ptr) {
 static void put_unaligned_le32(u32 value, void *ptr) {
  u8 *p = ptr; for (int i = 0; i < 4; i++) p[i] = value >> (8 * i);
 }
-static int recovery_enabled, peer_gets, peer_puts, oem_calls;
+static int recovery_enabled, peer_gets, peer_puts, oem_calls, peer_error;
+static const char *peer_reason = "absent";
 static struct ffa_device oem_peer;
-static struct ffa_device *dgx_ec_recovery_peer_get(struct dgx_ec_fan_control_data *data) {
- (void)data; peer_gets++; return recovery_enabled ? &oem_peer : ERR_PTR(-ENODEV);
+static struct ffa_device *dgx_ec_recovery_peer_get(struct dgx_ec_fan_control_data *data,
+                                                   const char **detail) {
+ (void)data; peer_gets++;
+ if (peer_error) { *detail = peer_reason; return ERR_PTR(peer_error); }
+ *detail = "nvidia-ffa-ec";
+ return recovery_enabled ? &oem_peer : (*detail = "absent", ERR_PTR(-ENODEV));
 }
 static void dgx_ec_recovery_peer_put(struct ffa_device *peer) {
  assert(peer == &oem_peer); peer_puts++;
 }
 static int mailbox = 8, changing_status, status_reads, invalid_rtc, invalid_header;
+static int oem_busy_left, oem_busy_errno;
 static int oem_zero, oem_fail_at, retry_stuck, wedge_operation, ignore_write, repeat_wedge;
 static int stale_reply, overwrite_reply, reply_error, sender_busy, complete_on_oem;
 static int last_operation = 4;
@@ -115,6 +123,7 @@ static int exchange(struct ffa_device *dev, struct ffa_send_direct_data2 *messag
   assert(raw[0] == 12);
   u32 address = get_unaligned_le32(raw + 1), length = get_unaligned_le32(raw + 5);
   if (++oem_calls == oem_fail_at) return -EIO;
+  if (oem_busy_left > 0) { oem_busy_left--; return oem_busy_errno; }
   memset(raw, 0, sizeof(*message));
   if (oem_zero) return 0;
   if (complete_on_oem) stuck = 0;
@@ -223,6 +232,11 @@ int main(int argc, char **argv) {
    jiffies = data.next_recovery; oem_fail_at = 0;
    assert(dgx_ec_get_cur_state(&cdev, &state) == 0);
    assert(strstr(incident_log, "incident=2 begin") && strstr(incident_log, "phase=blocked"));
+  } else if (!strcmp(argv[1], "logging_foreign_peer")) {
+   stuck = 1; peer_error = -EBUSY; peer_reason = "foreign-driver";
+   assert(dgx_ec_get_cur_state(&cdev, &state) == -ETIMEDOUT);
+   assert(strstr(incident_log, "incident=1 end stage=oem-service ret=-16 reason=foreign-driver elapsed_us="));
+   assert(oem_calls == 0 && peer_puts == 0 && data.recovery_count == 0);
   } else assert(!"unknown logging case");
   return 0;
  }
@@ -248,6 +262,14 @@ int main(int argc, char **argv) {
   if (!strcmp(argv[1], "recovery_retry_stuck")) { retry_stuck = 1; expected = -ETIMEDOUT; }
   if (!strcmp(argv[1], "recovery_foreign_floor")) { physical_floor = 7777; expected = -ESTALE; }
   if (!strcmp(argv[1], "recovery_late_completion")) complete_on_oem = 1;
+  if (!strcmp(argv[1], "recovery_oem_busy")) { oem_busy_left = 2; oem_busy_errno = -EBUSY; }
+  if (!strcmp(argv[1], "recovery_oem_again")) { oem_busy_left = 3; oem_busy_errno = -EAGAIN; }
+  if (!strcmp(argv[1], "recovery_oem_busy_exhausted")) {
+   oem_busy_left = 4; oem_busy_errno = -EBUSY; expected = -EBUSY;
+  }
+  if (!strcmp(argv[1], "recovery_oem_timeout")) {
+   oem_busy_left = 1; oem_busy_errno = -ETIMEDOUT; expected = -ETIMEDOUT;
+  }
   if (!strcmp(argv[1], "recovery_uncertain_floor")) {
    physical_floor = 6300; data.floor_uncertain = true; data.attempted_floor = 6300;
   }
@@ -295,6 +317,13 @@ int main(int argc, char **argv) {
   } else {
    assert(data.recovery_count == 1 && !data.floor_uncertain && !data.recovery_unverified);
    assert(state == (physical_floor == 4500 ? 3 : physical_floor == 6300 ? 5 : 0));
+  }
+  if (!strncmp(argv[1], "recovery_oem_", 13) && strncmp(argv[1], "recovery_oem_fail_", 18)) {
+   // Busy/retry is retried at most three times; a timeout is never retried.
+   assert(oem_busy_left == 0);
+   if (!strcmp(argv[1], "recovery_oem_busy_exhausted")) assert(oem_calls == 4);
+   if (!strcmp(argv[1], "recovery_oem_timeout")) assert(oem_calls == 1);
+   if (!expected) assert(oem_calls == 6 + (argv[1][13] == 'b' ? 2 : 3));
   }
   if (!strcmp(argv[1], "recovery_retry_stuck")) {
    int submitted = submit_count, reads = oem_calls;
@@ -355,6 +384,16 @@ int main(int argc, char **argv) {
   reject_auto_count = 2;
   assert(dgx_ec_restore_automatic(&data, "test") == 0);
   assert(reject_auto_count == 0 && write_count == 1 && physical_floor == UINT16_MAX);
+ } else if (!strcmp(argv[1], "peer_owner_rule")) {
+  struct device_driver relay = {.name = "nvidia-ffa-ec"};
+  struct device_driver loadable = {.name = "nvidia-ffa-ec", .owner = (struct module *)&relay};
+  struct device_driver control = {.name = "nvidia-ffa-control"};
+  struct device_driver longer = {.name = "nvidia-ffa-ec2"}, shorter = {.name = "nvidia-ffa"};
+  assert(dgx_ec_recovery_owner_allowed(NULL));
+  assert(dgx_ec_recovery_owner_allowed(&relay));
+  assert(!dgx_ec_recovery_owner_allowed(&loadable));
+  assert(!dgx_ec_recovery_owner_allowed(&control));
+  assert(!dgx_ec_recovery_owner_allowed(&longer) && !dgx_ec_recovery_owner_allowed(&shorter));
  } else if (!strcmp(argv[1], "unexpected_responses")) {
   for (int value = 1; value <= 3; value += 2) {
    poll_state_override = value;
@@ -382,7 +421,7 @@ class KernelTransactionTests(unittest.TestCase):
         names = (
             "dgx_ec_trace_begin", "dgx_ec_log_trace", "dgx_ec_log_incident",
             "dgx_ec_packet_poll", "dgx_ec_submit_status", "dgx_ec_wait_for_completion",
-            "dgx_ec_reconcile_floor", "dgx_ec_read_fixed", "dgx_ec_valid_rtc",
+            "dgx_ec_reconcile_floor", "dgx_ec_recovery_owner_allowed", "dgx_ec_read_fixed", "dgx_ec_valid_rtc",
             "dgx_ec_submit_read", "dgx_ec_recover_idle", "dgx_ec_recover_pending",
             "dgx_ec_preflight", "dgx_ec_read_operation", "dgx_ec_write_lower_floor",
             "dgx_ec_read_lower_floor",
@@ -401,7 +440,7 @@ class KernelTransactionTests(unittest.TestCase):
         for case in (
             "write_timeout", "readback_timeout", "uncertain_recovery", "foreign_floor",
             "foreign_during_write", "automatic_recovery", "late_completion",
-            "preflight_stuck", "bounded_restore", "unexpected_responses",
+            "preflight_stuck", "bounded_restore", "unexpected_responses", "peer_owner_rule",
         ) + tuple(sorted(set(re.findall(r'!strcmp\(argv\[1\], "(recovery_[a-z_]+)"\)', MAIN)))) + (
             "recovery_idle", *(f"recovery_oem_fail_{i}" for i in range(1, 7)),
         ):
@@ -410,7 +449,7 @@ class KernelTransactionTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_incident_evidence_and_quiet_healthy_path(self):
-        for case in ("logging_history", "logging_write", "logging_partial"):
+        for case in ("logging_history", "logging_write", "logging_partial", "logging_foreign_peer"):
             with self.subTest(case=case):
                 result = subprocess.run([str(self.binary), case], capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.4 — 2026-11-03
+
+- Stale-pending recovery accepts the OEM eSPI service when it is bound to the
+  built-in `nvidia-ffa-ec` driver (exact name, no owning module). Ubuntu-nvidia
+  `7.0.0-1022` and later bind it there (commit `9c0c984e122c`), which made 0.1.3
+  refuse every recovery with `end stage=oem-service ret=-16` on
+  `7.0.0-1024-nvidia`. Any other driver is still refused; device lock, pinned
+  transport validation, physical cross-checks, cooldown and fence are unchanged.
+- OEM command-12 recovery reads retry `-EBUSY`/`-EAGAIN` up to 3 times at 50 ms;
+  timeouts and other errors are not retried.
+- Logging: `recovery peer <device> driver=<name>` at each admitted recovery; the
+  `stage=oem-service` refusal now carries `reason=`.
+- Tests: owner rule, busy retry/exhaustion, no timeout retry, refusal reason,
+  `MODULE_VERSION` equals `dkms.conf`.
+- `7.0.0-1024-nvidia` supported from this version; live recovery validation
+  pending. Design: `docs/design/0.1.4-recovery-peer-bound-to-nvidia-ffa-ec.md`.
+
 ## 0.1.3-lenovo.1 — 2026-09-25
 
 - Added strict support for Lenovo ThinkStation PGX product `30KL0005GF`.

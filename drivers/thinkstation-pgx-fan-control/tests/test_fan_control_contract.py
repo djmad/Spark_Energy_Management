@@ -52,6 +52,22 @@ class KernelContractTests(unittest.TestCase):
         self.assertIn("DGX_EC_RESTORE_ATTEMPTS", SOURCE)
         self.assertIn("thermal_cooling_device_register", SOURCE)
 
+    def test_recovery_peer_rule_keeps_lock_and_pinned_relay(self):
+        peer = SOURCE.split("static struct ffa_device *dgx_ec_recovery_peer_get", 1)[1]
+        peer = peer.split("\n}\n", 1)[0]
+        self.assertIn("device_trylock(dev)", peer)
+        self.assertIn("device_is_registered(dev)", peer)
+        self.assertIn("dgx_ec_recovery_owner_allowed(dev->driver)", peer)
+        self.assertIn("dgx_ec_validate_transport(to_ffa_dev(dev), &dgx_ec_oem_uuid)", peer)
+        self.assertIn('#define DGX_EC_OEM_RELAY_DRIVER\t\t"nvidia-ffa-ec"', SOURCE)
+        self.assertIn("!drv->owner && !strcmp(drv->name, DGX_EC_OEM_RELAY_DRIVER)", SOURCE)
+        self.assertIn("ret != -EBUSY && ret != -EAGAIN", SOURCE)
+
+    def test_module_version_matches_dkms_package(self):
+        dkms = (ROOT / "dkms.conf").read_text()
+        version = SOURCE.split('#define DGX_EC_DRIVER_VERSION', 1)[1].split('"')[1]
+        self.assertIn(f'PACKAGE_VERSION="{version}"', dkms)
+
 
 class UserlandPolicyTests(unittest.TestCase):
     def test_performance_curve_reaches_maximum_at_seventy(self):

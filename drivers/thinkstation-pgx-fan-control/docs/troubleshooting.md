@@ -81,10 +81,32 @@ Recovery attempts are limited to one per 30 seconds across all sysfs and
 lifecycle callers. The daemon's retry/exit behavior above remains in effect
 when recovery fails; a cooldown is not an automatic promise to retry forever.
 
-Missing or bound OEM service, busy/changing mailbox status, invalid clock or
+Missing OEM service, one bound to any driver other than the built-in
+`nvidia-ffa-ec` relay (0.1.4; earlier versions refuse any bound service), busy/changing mailbox status, invalid clock or
 response bytes, another timeout, and inconsistent floor ownership all refuse
 recovery. Retain the logs when this occurs. Do not repeatedly restart the
 service to work around the cooldown or discard ownership by reloading.
+
+### Kernel 7.0 1022 and later: recovery refused with `stage=oem-service ret=-16`
+
+On `7.0.0-1022-nvidia` and later (observed on `7.0.0-1024-nvidia`, 2026-11-02/03)
+the built-in `nvidia-ffa-ec` driver binds the OEM eSPI service `arm-ffa-17`.
+Driver 0.1.3 and earlier then refuse every recovery before any EC read:
+
+```text
+incident=1 end stage=oem-service ret=-16 elapsed_us=…
+preflight failed: -110
+```
+
+`cur_state` and `fan*_input` keep returning `Connection timed out`. Confirm the
+binding with `readlink /sys/bus/arm_ffa/devices/arm-ffa-17/driver` (ends in
+`nvidia-ffa-ec`). Version **0.1.4** accepts exactly that built-in relay as the
+peer's owner and logs `recovery peer arm-ffa-17 driver=nvidia-ffa-ec` before
+the usual recovery; refusals carry a `reason=` field, where `foreign-driver`
+means some other driver owns the service. Install 0.1.4 and boot into it; do not
+reload the module while the stale pending is active. Booting `7.0.0-1019-nvidia`
+with 0.1.3 is the proven interim. See the
+[0.1.4 design](design/0.1.4-recovery-peer-bound-to-nvidia-ffa-ec.md).
 
 Systemd does not restart exit 69. Unexpected process crashes have a 30-second
 restart delay and a three-start limit per five minutes. SIGTERM lets the daemon

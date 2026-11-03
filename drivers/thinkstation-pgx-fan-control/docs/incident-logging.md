@@ -54,7 +54,10 @@ read cannot overwrite that evidence. A submitted recovery read gets its own
 OEM reads: before/after cached poll states, two initial mailbox observations,
 the final mailbox status, RTC bytes, both response headers/payloads, and the
 cached recovery floor. `stage` identifies the exact boundary or guard at which
-recovery returned, including early failures. `end` gives result and elapsed
+recovery returned, including early failures. From 0.1.4 a refused OEM peer
+prints `end stage=oem-service ret=… reason=…` (`absent`, `locked`,
+`unregistered`, `foreign-driver` or `transport`), and an admitted recovery adds
+an info line `recovery peer <device> driver=<name|none>`. `end` gives result and elapsed
 recovery time; the existing success message gives reconciled state and count.
 
 ## Interpret the validity mask first

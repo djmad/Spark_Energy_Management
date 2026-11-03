@@ -5,6 +5,9 @@
 These instructions target the Lenovo ThinkStation PGX `30KL0005GF` running an
 NVIDIA-flavoured 7.x kernel. They were executed successfully with
 `7.0.0-1019-nvidia`, Secure Boot enabled, and Lenovo EC firmware 3.5.8.
+`7.0.0-1022-nvidia` and later (including `7.0.0-1024-nvidia`) need driver
+0.1.4 or later for stale-pending recovery; see
+[troubleshooting](troubleshooting.md#kernel-70-1022-and-later-recovery-refused-with-stageoem-service-ret-16).
 
 ## 1. Confirm the platform and firmware
 
@@ -124,7 +127,7 @@ printf '%s\n' 'blacklist nvfancontrol' | \
 From this repository's root:
 
 ```sh
-version=0.1.3
+version=0.1.4
 source_dir="/usr/src/dgx-spark-fan-control-$version"
 
 sudo install -d -m 0755 "$source_dir/kernel"
@@ -140,7 +143,7 @@ sudo dkms install -m dgx-spark-fan-control -v "$version" -k "$(uname -r)"
 Verify the DKMS state and signature:
 
 ```sh
-dkms status -m dgx-spark-fan-control -v 0.1.3
+dkms status -m dgx-spark-fan-control -v 0.1.4
 modinfo -F signer dgx_ec_fan_control
 ```
 
@@ -238,7 +241,7 @@ and headers are installed. Before rebooting into a new kernel, check:
 
 ```sh
 next_kernel='7.x.y-nvidia'  # replace with the installed release
-dkms status -m dgx-spark-fan-control -v 0.1.3 -k "$next_kernel"
+dkms status -m dgx-spark-fan-control -v 0.1.4 -k "$next_kernel"
 ```
 
 After booting the new kernel, verify the module signer, state, RPM telemetry,
@@ -264,7 +267,7 @@ Keep the controller and logs available and follow the
 After successful restoration, remove the DKMS package and installed files:
 
 ```sh
-sudo dkms remove -m dgx-spark-fan-control -v 0.1.3 --all
+sudo dkms remove -m dgx-spark-fan-control -v 0.1.4 --all
 sudo rm -f /etc/modules-load.d/dgx_ec_fan_control.conf
 sudo rm -f /etc/systemd/system/dgx-fan-control.service
 sudo rm -f /etc/systemd/system/dgx-fan-max.service

@@ -10,6 +10,7 @@
 | Product | ThinkStation PGX `30KL0005GF` | DMI `product_name` |
 | Architecture | NVIDIA GB10 / `aarch64` | running system |
 | Kernel | `7.0.0-1019-nvidia` | build and live tests |
+| Kernel | `7.0.0-1024-nvidia` | supported from 0.1.4 (recovery peer bound to `nvidia-ffa-ec`); W=1 build and transaction tests, live recovery validation pending |
 | EC firmware | `3.5.8` / raw `0x03000508` | Lenovo fwupd device |
 | UEFI firmware | `2.0.14` | Lenovo fwupd device |
 | USB PD firmware | `0.5.22` | Lenovo fwupd device |
@@ -43,6 +44,12 @@ The driver accepts only these observed service properties:
 | Initial additive floor | `0xffff` (unset) |
 
 A mismatch causes probe failure. The driver does not guess compatible values.
+
+Kernel note: from Ubuntu-nvidia `7.0.0-1022` the built-in `nvidia-ffa-ec`
+driver binds the OEM eSPI service. Versions up to 0.1.3 then refuse every
+stale-pending recovery (`end stage=oem-service ret=-16`); 0.1.4 accepts that
+exact built-in relay as the peer's owner. See the
+[0.1.4 design](design/0.1.4-recovery-peer-bound-to-nvidia-ffa-ec.md).
 
 ## Firmware versions not yet qualified
 

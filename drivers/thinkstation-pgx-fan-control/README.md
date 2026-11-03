@@ -17,7 +17,7 @@ Hardware validation was completed on 25 September 2026:
 | System vendor | `LENOVO` |
 | Product | ThinkStation PGX `30KL0005GF` |
 | Architecture | `aarch64` / NVIDIA GB10 |
-| Kernel | `7.0.0-1019-nvidia` |
+| Kernel | `7.0.0-1019-nvidia`; `7.0.0-1024-nvidia` supported from driver 0.1.4 (recovery hardware validation pending) |
 | Embedded controller | Lenovo EC `3.5.8` (`0x03000508`) |
 | UEFI firmware | `2.0.14` |
 | USB PD firmware | `0.5.22` |

@@ -150,6 +150,30 @@ Version 0.1.3 adds [incident evidence](incident-logging.md) around the same
 recovery path, including the triggering transaction history and the existing
 physical observations, without additional EC requests.
 
+### 0.1.4: OEM service bound to built-in `nvidia-ffa-ec`
+
+Ubuntu-nvidia kernels from `7.0.0-1022` (commit `9c0c984e122c`) list the OEM
+UUID in the built-in `nvidia-ffa-ec` driver, which then owns `arm-ffa-17`.
+That driver only relays ACPI FFH (AML) packets with direct requests; it takes
+no device lock, keeps no per-device state, sends nothing on its own and exports
+no interface. Version 0.1.4 therefore accepts the OEM service when it is
+**unbound**, or when its driver's name is exactly `nvidia-ffa-ec` **and** the
+driver has no owning module (built into the kernel image). Every other driver,
+including a loadable module with the same name, is refused. Device-reference
+retention, `device_trylock()` for the whole recovery, the registered-device
+check and the pinned FF-A version/partition/properties validation are
+unchanged, as are all physical cross-checks, the 30-second cooldown and the
+failure fence.
+
+Each OEM command-12 read is retried at most three times, 50 ms apart, only when
+the direct request returns `-EBUSY` or `-EAGAIN`; a timeout or any other error
+fails the stage immediately. AML traffic that interleaves with recovery reads at
+the EC is unmeasured; the existing guards make it a refusal rather than an
+accepted reply. An admitted recovery logs the peer and its driver
+(`recovery peer arm-ffa-17 driver=nvidia-ffa-ec`); a refused peer logs
+`end stage=oem-service ret=… reason=absent|locked|unregistered|foreign-driver|transport`.
+Design: [0.1.4 design](design/0.1.4-recovery-peer-bound-to-nvidia-ffa-ec.md).
+
 ## Related primary documentation
 
 - [Linux thermal cooling-device interface](https://www.kernel.org/doc/html/latest/driver-api/thermal/sysfs-api.html)
