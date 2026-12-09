@@ -160,6 +160,42 @@ stopping the services that own them. Every other agent stays read-only.
 6. **Afterwards:** leave the machine in a known state (current owner, caps and
    fan floor) and write the evidence into `doc/`.
 
+## Kernel updates and the fan driver
+
+The fan floor depends on the out-of-tree, MOK-signed `dgx_ec_fan_control`
+module (source `drivers/thinkstation-pgx-fan-control/`, DKMS package
+`dgx-spark-fan-control`, built automatically for every installed kernel).
+After each kernel update, check read-only before trusting the fan floor:
+
+- **Module:** `dkms status` shows the current driver version `installed` for
+  the running kernel. `modinfo` vermagic matches `uname -r`, the signer is the
+  enrolled `djmads-spark Secure Boot Module Signature key`, and srcversion
+  equals the loaded `/sys/module/dgx_ec_fan_control/srcversion`.
+- **Probe:** the kernel log shows the driver on the packet service
+  (`arm-ffa-18`), pinned RPM capabilities, the cooling device registered, and
+  then `cooling state=` steps from `energy_control`.
+- **FF-A binding:** the OEM service `arm-ffa-17` is bound to the *built-in*
+  `nvidia-ffa-ec` (`CONFIG_NVIDIA_FFA_EC=y`, no
+  `/sys/module/nvidia_ffa_ec/initstate`). If it becomes a loadable module or
+  binds another driver, 0.1.4 refuses stale-pending recovery: stop and report.
+- **Controller:** `energy_control` has `NRestarts=0`, the entry ceiling is
+  written, `status.json` is fresh, and its fan floor equals the cooling
+  device's `cur_state`.
+- NMI backtraces after `sysrq: Show backtrace of all active CPUs` early in boot
+  come from `nvidia-bug-report` (DGX telemetry), not from a crash.
+
+Last verified on `7.0.0-1027-nvidia` (9 December 2026, driver 0.1.4), including
+the first live stale-pending recovery (`doc/61`). A single
+`preflight failed: -16` or `packet poll timed out` followed by
+`recovered idle-mailbox pending` is the expected, self-healing path; report
+only if recovery is refused or energy_control restarts.
+
+Package changes (kernels, DKMS rebuilds) need root, and `sudo` asks for a
+password. Agents dry-run them (`apt-get -s`), put the command in a script, and
+the operator runs it with `! sudo bash <script>`. Operator decision
+(28 November 2026): keep only the running kernel, with no older fallback
+kernel in GRUB.
+
 ## Layout
 
 | Path | Contents |

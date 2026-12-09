@@ -30,6 +30,9 @@ Boot `f001e9d5-812c-46e5-a719-425ff09cf5da`, kernel `7.0.0-1024-nvidia`.
   Reboot 17:43 CET: 0.1.4 loaded, energy_control 0 restarts, mailbox answering.
 - **Open:** live proof of recovery on 1024 (journal `recovery peer arm-ffa-17
   driver=nvidia-ffa-ec`, then `recovered idle-mailbox pending`).
+  **Closed 9 December 2026** on `7.0.0-1027-nvidia`: first live recovery in
+  108 ms, no energy_control restart — see
+  [61](61-kernel-1027-and-first-live-mailbox-recovery.md).
 
 ## Clock sync
 
