@@ -13,6 +13,7 @@
 | Kernel | `7.0.0-1024-nvidia` | supported from 0.1.4 (recovery peer bound to `nvidia-ffa-ec`); W=1 build and transaction tests |
 | Kernel | `7.0.0-1025-nvidia` | 0.1.4 via DKMS; probe, signature and FF-A binding checked live (28 Nov 2026) |
 | Kernel | `7.0.0-1027-nvidia` | 0.1.4 via DKMS; probe, signature and FF-A binding checked live; first live stale-pending recovery (9 Dec 2026, incident 1, 108 ms) |
+| Kernel | `7.0.0-1028-nvidia` | 0.1.4 via DKMS; probe, signature and FF-A binding checked live with NVIDIA 580.196.07 open (27 Dec 2026) |
 | EC firmware | `3.5.8` / raw `0x03000508` | Lenovo fwupd device |
 | UEFI firmware | `2.0.14` | Lenovo fwupd device |
 | USB PD firmware | `0.5.22` | Lenovo fwupd device |

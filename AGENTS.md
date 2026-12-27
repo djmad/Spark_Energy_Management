@@ -184,8 +184,9 @@ After each kernel update, check read-only before trusting the fan floor:
 - NMI backtraces after `sysrq: Show backtrace of all active CPUs` early in boot
   come from `nvidia-bug-report` (DGX telemetry), not from a crash.
 
-Last verified on `7.0.0-1027-nvidia` (9 December 2026, driver 0.1.4), including
-the first live stale-pending recovery (`doc/61`). A single
+Last verified on `7.0.0-1028-nvidia` with NVIDIA 580.196.07 open
+(27 December 2026, driver 0.1.4, `doc/62`). The first live stale-pending
+recovery was on `7.0.0-1027-nvidia` (9 December 2026, `doc/61`). A single
 `preflight failed: -16` or `packet poll timed out` followed by
 `recovered idle-mailbox pending` is the expected, self-healing path; report
 only if recovery is refused or energy_control restarts.
