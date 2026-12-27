@@ -42,8 +42,10 @@ used `/proc/driver/nvidia/version`, `modinfo` and `status.json`.
 ## Package cleanup
 
 The operator removed kernel 1025 (`apt-get autoremove` 20:21, then purges).
-Kernel 1027 is still installed as a GRUB fallback, contrary to the decision of
-28 November to keep only the running kernel. Left for the operator:
+Kernel 1027 stays installed as the GRUB fallback: the operator replaced the
+decision of 28 November (only the running kernel) with "we also keep
+previous.. for safty reasons", so the running and the previous kernel are kept
+and only older ones are purged. Left for the operator:
 `nvidia-firmware-580-580.95.05` (firmware of an older driver, no reverse
 dependencies) and the config-only `nvidia-kernel-defaults`.
 

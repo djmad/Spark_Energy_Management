@@ -194,8 +194,9 @@ only if recovery is refused or energy_control restarts.
 Package changes (kernels, DKMS rebuilds) need root, and `sudo` asks for a
 password. Agents dry-run them (`apt-get -s`), put the command in a script, and
 the operator runs it with `! sudo bash <script>`. Operator decision
-(28 November 2026): keep only the running kernel, with no older fallback
-kernel in GRUB.
+(27 December 2026, replacing the one of 28 November): keep the running kernel
+and the previous one as a GRUB fallback ("we also keep previous.. for safty
+reasons"); purge only kernels older than that.
 
 ## Layout
 
